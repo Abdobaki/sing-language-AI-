@@ -1,4 +1,4 @@
-﻿"""Real-time ASL Sign Language Recognition.
+﻿\"\"\"Real-time ASL Sign Language Recognition.
 
 Usage:
     python main.py
@@ -7,7 +7,7 @@ Opens the webcam, detects hand landmarks, and predicts
 the ASL letter being signed in real-time.
 
 Press 'q' to quit.
-"""
+\"\"\"
 
 import os
 import sys
@@ -29,6 +29,7 @@ def main():
     predictor = Predictor()
 
     prev_time = time.time()
+    last_print_time = 0
     current_letter = ""
     current_confidence = 0.0
     min_confidence = 0.6  # Only display predictions above this threshold
@@ -58,6 +59,12 @@ def main():
                 else:
                     current_letter = "?"
                     current_confidence = confidence
+                
+                # Print prediction accuracy/confidence to terminal
+                now = time.time()
+                if now - last_print_time > 0.4:
+                    print(f"Detected: {current_letter} | Accuracy / Confidence: {current_confidence * 100:.1f}%")
+                    last_print_time = now
         else:
             current_letter = ""
             current_confidence = 0.0
