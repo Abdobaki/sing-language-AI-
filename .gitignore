@@ -1,0 +1,20 @@
+# Virtual Environments
+venv/
+env/
+ENV/
+.env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Temporary & Editor files
+.virtual_mouse.py
+.vscode/
+.idea/
+*.swp
+
+# MediaPipe Task Models (automatically downloaded by the script on first run)
+*.task
