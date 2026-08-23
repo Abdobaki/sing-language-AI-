@@ -1,74 +1,86 @@
-# Control Mouse by Camera (Virtual Mouse) 🖱️📷
+﻿# Sign Language AI
 
-An AI-powered computer vision application that allows you to control your system's mouse cursor and perform clicks in real-time using hand gestures captured via your webcam.
+AI-powered real-time American Sign Language (ASL) recognition using computer vision and machine learning.
 
-Built with **OpenCV**, **MediaPipe (Hand Landmarker Tasks API)**, and **PyAutoGUI**.
-
----
-
-## ✨ Features
-
-- **Real-Time Hand Tracking**: Uses Google's MediaPipe Hand Landmarker model for fast, robust hand skeleton and landmark tracking.
-- **Smooth Cursor Movement**: Implements exponential smoothing algorithms to reduce jitter and ensure fluid cursor motion.
-- **Pinch-to-Click**: Intuitive gesture detection (pinching thumb and index fingertips together) triggers mouse clicks with debouncing / cooldown to prevent accidental double-clicks.
-- **Visual Feedback**: On-screen real-time FPS counter and visual highlight indicator whenever a click is triggered.
-- **Auto-Model Setup**: Automatically downloads the required MediaPipe model (`hand_landmarker.task`) on first run if not already present.
+Uses **MediaPipe** for hand landmark detection and a **Random Forest** classifier trained on normalized hand pose features to recognize ASL alphabet letters from a webcam feed.
 
 ---
 
-## 🛠️ Requirements
+## Features
 
-- Python 3.8+
-- Webcam
-
-### Dependencies
-
-- `opencv-python`
-- `mediapipe`
-- `pyautogui`
+- Real-time hand tracking with 21-point skeleton visualization
+- Normalized landmark features (position and scale invariant)
+- ML-based sign classification with confidence scores
+- Data collection tool to build your own dataset
+- Modular architecture for easy extension
 
 ---
 
-## 🚀 Installation & Setup
+## Project Structure
 
-1. **Clone the repository:**
+```
+sign-language-AI/
++-- app/
+|   +-- camera.py          # Webcam capture
+|   +-- hand_detector.py   # MediaPipe landmark detection
+|   +-- features.py        # Normalization + feature extraction
+|   +-- predictor.py       # Model loading + prediction
++-- scripts/
+|   +-- collect_data.py    # Record landmarks to CSV
+|   +-- train_model.py     # Train Random Forest model
++-- data/                  # Training data (git-ignored)
++-- models/                # Saved models (git-ignored)
++-- main.py                # Real-time inference app
++-- requirements.txt
+```
+
+---
+
+## Setup
+
+1. **Create virtual environment:**
    ```bash
-   git clone https://github.com/Abdobaki/Control-mouse-by-camera-.git
-   cd Control-mouse-by-camera-
-   ```
-
-2. **Create and activate a virtual environment (recommended):**
-   ```bash
-   # Windows
    python -m venv venv
    venv\Scripts\activate
-
-   # macOS / Linux
-   python3 -m venv venv
-   source venv/bin/activate
    ```
 
-3. **Install dependencies:**
+2. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
 ---
 
-## 🎮 How to Run
+## Usage
 
-Run the main script:
+### Step 1: Collect Data
 ```bash
-python virtual_mouse.py
+python scripts/collect_data.py --label A
+```
+Show the ASL sign for the letter. Press **s** to save samples, **q** to quit.
+Repeat for each letter (A, B, C, D, L, etc.)
+
+### Step 2: Train the Model
+```bash
+python scripts/train_model.py
 ```
 
-### Controls & Gestures:
-- **Move Cursor**: Move your hand in front of the camera; your index finger tip controls cursor position.
-- **Left Click**: Pinch your index finger and thumb together.
-- **Exit**: Focus on the webcam preview window and press `q`.
+### Step 3: Run Real-Time Recognition
+```bash
+python main.py
+```
 
 ---
 
-## 📄 License
+## Roadmap
 
-This project is licensed under the MIT License.
+- [x] Phase 1: Static ASL alphabet recognition (A-Z)
+- [ ] Phase 2: Common word/phrase recognition
+- [ ] Phase 3: Dynamic signs (temporal sequences with LSTM)
+- [ ] Phase 4: Full sign language translation with speech output
+
+---
+
+## License
+
+MIT License
