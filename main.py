@@ -34,7 +34,7 @@ def main():
     current_confidence = 0.0
     min_confidence = 0.6  # Only display predictions above this threshold
 
-    print("Sign Language AI is running. Press 'q' to exit.")
+    print("Sign Language AI is running. Press 'q' to exit.", flush=True)
 
     while True:
         frame = cam.read_frame()
@@ -60,10 +60,10 @@ def main():
                     current_letter = "?"
                     current_confidence = confidence
 
-                # Print prediction accuracy/confidence to terminal
+                # Print prediction accuracy/confidence immediately to terminal (unbuffered)
                 now = time.time()
-                if now - last_print_time > 0.4:
-                    print(f"Detected: {current_letter} | Accuracy / Confidence: {current_confidence * 100:.1f}%")
+                if now - last_print_time > 0.3:
+                    print(f"[AI Prediction] Sign: {current_letter} | Confidence: {current_confidence * 100:.1f}%", flush=True)
                     last_print_time = now
         else:
             current_letter = ""
@@ -113,7 +113,7 @@ def main():
     detector.close()
     cam.release()
     cv2.destroyAllWindows()
-    print("Goodbye!")
+    print("Goodbye!", flush=True)
 
 
 if __name__ == "__main__":
