@@ -63,9 +63,10 @@ class HandDetector:
         if not result.hand_landmarks:
             return None
 
-        # Take the first detected hand
-        hand = result.hand_landmarks[0]
-        return [(lm.x, lm.y, lm.z) for lm in hand]
+        hands = []
+        for hand in result.hand_landmarks:
+            hands.append([(lm.x, lm.y, lm.z) for lm in hand])
+        return hands
 
     def draw(self, frame, landmarks):
         """Draw landmarks and skeleton on the frame (in-place)."""

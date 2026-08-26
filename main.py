@@ -1,13 +1,12 @@
-﻿\"\"\"Real-time ASL Sign Language Recognition.
+﻿# Real-time ASL Sign Language Recognition.
 
-Usage:
-    python main.py
+# Usage:
+#     python main.py
 
-Opens the webcam, detects hand landmarks, and predicts
-the ASL letter being signed in real-time.
+# Opens the webcam, detects hand landmarks, and predicts
+# the ASL letter being signed in real-time.
 
-Press 'q' to quit.
-\"\"\"
+# Press 'q' to quit.
 
 import os
 import sys
@@ -21,27 +20,24 @@ from app.predictor import Predictor
 from app.buffer import SpellerBuffer
 from app.speaker import Speaker
 
-def detect_crossed_hands(landmarks_list):
+def detect_crossed_hands(hands_list):
     """Detect if two hands are crossed in an X shape."""
-    if len(landmarks_list) < 2:
+    if len(hands_list) < 2:
         return False
         
-    hand1 = landmarks_list[0]
-    hand2 = landmarks_list[1]
+    hand1 = hands_list[0]
+    hand2 = hands_list[1]
     
-    # Simple heuristic: Check if wrist of hand1 is on the opposite side of hand2
-    # relative to their expected positions, and if hands overlap horizontally
-    wrist1 = hand1[0]
-    wrist2 = hand2[0]
+    # Hand is a list of (x,y,z) tuples
+    wrist1_x = hand1[0][0]
+    wrist2_x = hand2[0][0]
     
     # Are wrists very close to each other horizontally?
-    if abs(wrist1.x - wrist2.x) < 0.15:
-        # Check if index fingers point in opposite crossing directions
-        index_tip1 = hand1[8]
-        index_tip2 = hand2[8]
+    if abs(wrist1_x - wrist2_x) < 0.15:
+        index_tip1_x = hand1[8][0]
+        index_tip2_x = hand2[8][0]
         
-        # If wrists are close but index tips are far apart horizontally, they form an X
-        if abs(index_tip1.x - index_tip2.x) > 0.2:
+        if abs(index_tip1_x - index_tip2_x) > 0.2:
             return True
             
     return False
@@ -69,20 +65,20 @@ def main():
         if frame is None:
             continue
 
-        landmarks = detector.detect(frame)
+        hands = detector.detect(frame)
         is_hand_visible = False
         are_hands_crossed = False
 
-        if landmarks:
+        if hands:
             is_hand_visible = True
             
             # Check for crossed hands (delete gesture)
-            if len(landmarks) >= 2:
-                are_hands_crossed = detect_crossed_hands(landmarks)
+            if len(hands) >= 2:
+                are_hands_crossed = detect_crossed_hands(hands)
 
             # Process main signing hand (usually index 0)
-            main_hand = landmarks[0]
-            detector.draw(frame, [main_hand])
+            main_hand = hands[0]
+            detector.draw(frame, main_hand)
 
             # Extract normalized features
             features = extract_features(main_hand)
