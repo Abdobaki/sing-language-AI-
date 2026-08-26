@@ -1,4 +1,4 @@
-﻿"""Real-time ASL Sign Language Recognition.
+﻿\"\"\"Real-time ASL Sign Language Recognition.
 
 Usage:
     python main.py
@@ -7,7 +7,7 @@ Opens the webcam, detects hand landmarks, and predicts
 the ASL letter being signed in real-time.
 
 Press 'q' to quit.
-"""
+\"\"\"
 
 import os
 import sys
@@ -18,7 +18,33 @@ from app.camera import Camera
 from app.hand_detector import HandDetector
 from app.features import extract_features
 from app.predictor import Predictor
+from app.buffer import SpellerBuffer
+from app.speaker import Speaker
 
+def detect_crossed_hands(landmarks_list):
+    """Detect if two hands are crossed in an X shape."""
+    if len(landmarks_list) < 2:
+        return False
+        
+    hand1 = landmarks_list[0]
+    hand2 = landmarks_list[1]
+    
+    # Simple heuristic: Check if wrist of hand1 is on the opposite side of hand2
+    # relative to their expected positions, and if hands overlap horizontally
+    wrist1 = hand1[0]
+    wrist2 = hand2[0]
+    
+    # Are wrists very close to each other horizontally?
+    if abs(wrist1.x - wrist2.x) < 0.15:
+        # Check if index fingers point in opposite crossing directions
+        index_tip1 = hand1[8]
+        index_tip2 = hand2[8]
+        
+        # If wrists are close but index tips are far apart horizontally, they form an X
+        if abs(index_tip1.x - index_tip2.x) > 0.2:
+            return True
+            
+    return False
 
 def main():
     project_root = os.path.dirname(os.path.abspath(__file__))
@@ -27,14 +53,16 @@ def main():
     cam = Camera()
     detector = HandDetector(model_dir=project_root)
     predictor = Predictor()
+    buffer = SpellerBuffer(debounce_time=0.8, space_time=2.0)
+    speaker = Speaker()
 
     prev_time = time.time()
     last_print_time = 0
     current_letter = ""
     current_confidence = 0.0
-    min_confidence = 0.6  # Only display predictions above this threshold
+    min_confidence = 0.65  # Increased slightly for better stability
 
-    print("Sign Language AI is running. Press 'q' to exit.", flush=True)
+    print("Sign Language AI is running. Press 'q' to exit.")
 
     while True:
         frame = cam.read_frame()
@@ -42,15 +70,24 @@ def main():
             continue
 
         landmarks = detector.detect(frame)
+        is_hand_visible = False
+        are_hands_crossed = False
 
         if landmarks:
-            # Draw hand skeleton
-            detector.draw(frame, landmarks)
+            is_hand_visible = True
+            
+            # Check for crossed hands (delete gesture)
+            if len(landmarks) >= 2:
+                are_hands_crossed = detect_crossed_hands(landmarks)
+
+            # Process main signing hand (usually index 0)
+            main_hand = landmarks[0]
+            detector.draw(frame, [main_hand])
 
             # Extract normalized features
-            features = extract_features(landmarks)
+            features = extract_features(main_hand)
 
-            if features is not None:
+            if features is not None and not are_hands_crossed:
                 letter, confidence = predictor.predict(features)
 
                 if confidence >= min_confidence:
@@ -59,15 +96,33 @@ def main():
                 else:
                     current_letter = "?"
                     current_confidence = confidence
-
-                # Print prediction accuracy/confidence immediately to terminal (unbuffered)
-                now = time.time()
-                if now - last_print_time > 0.3:
-                    print(f"[AI Prediction] Sign: {current_letter} | Confidence: {current_confidence * 100:.1f}%", flush=True)
-                    last_print_time = now
+            elif are_hands_crossed:
+                current_letter = "DELETE"
+                current_confidence = 1.0
+            else:
+                current_letter = "?"
+                current_confidence = 0.0
         else:
             current_letter = ""
             current_confidence = 0.0
+
+        # Feed the buffer
+        full_text = buffer.process(current_letter if current_letter != "DELETE" and current_letter != "?" else "", 
+                                   is_hand_visible, 
+                                   are_hands_crossed)
+
+        # Speak newly completed words
+        if buffer.space_added and len(buffer.current_sentence) > 0:
+            words = buffer.current_sentence.strip().split(" ")
+            if words:
+                last_word = words[-1]
+                speaker.speak(last_word)
+
+        # Print prediction accuracy/confidence to terminal
+        now = time.time()
+        if now - last_print_time > 0.4 and current_letter:
+            print(f"Detected: {current_letter} | Accuracy / Confidence: {current_confidence * 100:.1f}% | Text: {full_text}")
+            last_print_time = now
 
         # --- Draw UI overlay ---
 
@@ -75,14 +130,19 @@ def main():
         if current_letter:
             # Background box for letter
             cv2.rectangle(frame, (10, 70), (160, 170), (0, 0, 0), -1)
-            cv2.rectangle(frame, (10, 70), (160, 170), (0, 255, 0), 2)
+            cv2.rectangle(frame, (10, 70), (160, 170), (0, 255, 0) if current_letter != "DELETE" else (0, 0, 255), 2)
 
             color = (0, 255, 0) if current_letter != "?" else (0, 165, 255)
-            cv2.putText(frame, current_letter, (30, 150),
-                        cv2.FONT_HERSHEY_SIMPLEX, 3.0, color, 4)
+            if current_letter == "DELETE": color = (0, 0, 255)
+            
+            display_text = current_letter
+            if current_letter == "DELETE": display_text = "DEL"
+            
+            cv2.putText(frame, display_text, (30, 150),
+                        cv2.FONT_HERSHEY_SIMPLEX, 2.5 if current_letter != "DELETE" else 1.5, color, 4)
 
             # Confidence bar
-            conf_text = f"{current_confidence * 100:.1f}%"
+            conf_text = f"{current_confidence * 100:.0f}%"
             cv2.putText(frame, conf_text, (170, 140),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
 
@@ -94,6 +154,12 @@ def main():
         else:
             cv2.putText(frame, "Show your hand", (10, 120),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, (100, 100, 255), 2)
+
+        # Draw constructed sentence at bottom
+        h, w = frame.shape[:2]
+        cv2.rectangle(frame, (0, h - 60), (w, h), (0, 0, 0), -1)
+        cv2.putText(frame, f"Text: {full_text}", (20, h - 20),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2)
 
         # FPS counter
         current_time = time.time()
@@ -110,10 +176,11 @@ def main():
         if cv2.waitKey(1) & 0xFF == ord('q'):
             break
 
+    speaker.close()
     detector.close()
     cam.release()
     cv2.destroyAllWindows()
-    print("Goodbye!", flush=True)
+    print("Goodbye!")
 
 
 if __name__ == "__main__":
