@@ -24,3 +24,6 @@ models/
 
 # Archive (old V1 code, kept locally for reference)
 archive/
+
+.venv/
+.ipynb_checkpoints/

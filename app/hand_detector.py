@@ -1,4 +1,4 @@
-﻿import os
+import os
 import urllib.request
 import cv2
 import mediapipe as mp
@@ -53,8 +53,8 @@ class HandDetector:
         """Detect hand landmarks in a BGR frame.
 
         Returns:
-            list of 21 (x, y, z) tuples if a hand is found, else None.
-            Coordinates are normalized [0, 1] relative to image size.
+            One list of 21 (x, y, z) tuples per hand, or None.
+            x and y are relative to image size. z estimates relative depth.
         """
         rgb = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
