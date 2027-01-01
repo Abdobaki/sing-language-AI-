@@ -31,7 +31,7 @@ These are rubric weights, not an awarded score. Machine learning is an optional 
 ## Verification record
 
 - Downloaded the public source in an independent directory using the revised script. Its SHA-256 matched the archived bytes.
-- Executed the notebook twice, including in a clean Python 3.11 environment. All 19 CSV outputs matched byte for byte between runs. The Windows lock records that clean environment. The dependency check passed.
+- Executed the notebook three times, including in a clean Python 3.11 environment. All 19 CSV outputs matched byte for byte across runs. The Windows lock records that clean environment. The dependency check passed.
 - Ran the training script and loaded the resulting deployment model. The script and notebook produced identical out-of-fold prediction tables. The deployment model has no independent post-fit test.
 - All eleven automated tests passed. Tested the detector with a blank frame. Collection and buffer tests use simulated inputs. Actual signing, camera hardware and audible speech remain unverified.
 - Reviewed all nine report pages and all ten slide previews. Checked the PowerPoint package for notes and embedded chart data. Native PowerPoint playback remains unverified.

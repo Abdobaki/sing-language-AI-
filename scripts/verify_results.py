@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 
+import nbformat
 import numpy as np
 import pandas as pd
 
@@ -35,7 +36,14 @@ def main():
     assert matrix.at["V", "U"] == 46 and matrix.at["U", "V"] == 29
     assert len(pd.read_csv(results / "correlations.csv")) == 1770
     assert len(list((ROOT / "figures").glob("*.png"))) == 7
-    print("Verified public data, fold separation, predictions, scores and outputs.")
+    notebook = nbformat.read(ROOT / "ASL_Analysis.ipynb", as_version=4)
+    nbformat.validate(notebook)
+    code = [c for c in notebook.cells if c.cell_type == "code"]
+    assert all(c.execution_count is not None for c in code)
+    outputs = [o for c in code for o in c.outputs]
+    assert all(o.output_type != "error" for o in outputs)
+    assert sum("image/png" in o.get("data", {}) for o in outputs) == 7
+    print("Verified public data, folds, predictions, scores and seven embedded figures.")
 
 
 if __name__ == "__main__":
