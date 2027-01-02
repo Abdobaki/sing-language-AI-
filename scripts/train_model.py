@@ -1,88 +1,57 @@
-﻿"""Training script.
+"""Evaluate the Random Forest before fitting a separate deployment model."""
 
-Usage:
-    python scripts/train_model.py
-
-Reads data/landmarks.csv, trains a Random Forest classifier,
-prints accuracy metrics, and saves the model to models/sign_model.pkl.
-"""
-
-import os
+import argparse
+from pathlib import Path
 import sys
 
-import numpy as np
-import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 import joblib
+import numpy as np
+from sklearn.metrics import classification_report
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.analysis import (ROOT, FEATURES, duplicate_log, evaluate, forest,
+                              original_overlap, prepare, read_csv)
+from scripts.download_dataset import RAW, verify
 
 
 def main():
-    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    csv_path = os.path.join(project_root, "data", "landmarks.csv")
-    model_dir = os.path.join(project_root, "models")
-    model_path = os.path.join(model_dir, "sign_model.pkl")
-
-    # --- Load dataset ---
-    if not os.path.exists(csv_path):
-        print(f"ERROR: Dataset not found at {csv_path}")
-        print("Run scripts/collect_data.py first, or place your CSV there.")
-        sys.exit(1)
-
-    df = pd.read_csv(csv_path)
-    print(f"Dataset loaded: {len(df)} samples")
-    print(f"Labels found: {sorted(df['label'].unique())}")
-    print(f"Samples per label:")
-    print(df['label'].value_counts().to_string())
-    print()
-
-    # --- Split features and labels ---
-    X = df.drop("label", axis=1).values
-    y = df["label"].values
-
-    # --- Train/test split ---
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
-    print(f"Training samples: {len(X_train)}")
-    print(f"Test samples:     {len(X_test)}")
-    print()
-
-    # --- Train Random Forest ---
-    print("Training Random Forest classifier...")
-    model = RandomForestClassifier(
-        n_estimators=100,
-        random_state=42,
-        n_jobs=-1,  # Use all CPU cores
-    )
-    model.fit(X_train, y_train)
-
-    # --- Evaluate ---
-    y_pred = model.predict(X_test)
-    accuracy = accuracy_score(y_test, y_pred)
-
-    print(f"\n{'='*50}")
-    print(f"  ACCURACY: {accuracy * 100:.1f}%")
-    print(f"{'='*50}\n")
-
-    print("Classification Report:")
-    print(classification_report(y_test, y_pred))
-
-    print("Confusion Matrix:")
-    labels = sorted(df['label'].unique())
-    cm = confusion_matrix(y_test, y_pred, labels=labels)
-    # Pretty print
-    header = "     " + "  ".join(f"{l:>4}" for l in labels)
-    print(header)
-    for i, row in enumerate(cm):
-        row_str = "  ".join(f"{v:>4}" for v in row)
-        print(f"{labels[i]:>4} [{row_str}]")
-
-    # --- Save model ---
-    os.makedirs(model_dir, exist_ok=True)
-    joblib.dump(model, model_path)
-    print(f"\nModel saved to {model_path}")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--csv", type=Path)
+    parser.add_argument("--raw", action="store_true", help="Normalize raw MediaPipe coordinates")
+    parser.add_argument("--static-only", action="store_true")
+    parser.add_argument("--public", action="store_true")
+    parser.add_argument("--evaluate-only", action="store_true")
+    parser.add_argument("--model", type=Path, default=ROOT / "models" / "sign_model.pkl")
+    args = parser.parse_args()
+    if args.csv and args.public:
+        parser.error("Choose either --public or --csv")
+    local = ROOT / "data" / "landmarks.csv"
+    source = args.csv or (RAW if args.public or not local.exists() else local)
+    public = source.resolve() == RAW.resolve()
+    if public:
+        verify()
+    df = read_csv(source)
+    print(f"Source {source}, rows {len(df)}, classes {df.label.nunique()}")
+    print("Constant features", df[FEATURES].columns[df[FEATURES].nunique() == 1].tolist())
+    print("Extra copies by label", df[df.duplicated()].label.value_counts().to_dict())
+    output = ROOT / "data" / ("public_audit" if public else "local_audit")
+    output.mkdir(parents=True, exist_ok=True)
+    duplicate_log(df).to_csv(output / "duplicate_rows.csv", index=False)
+    if df.label.value_counts().min() >= 2 and np.ceil(len(df) * 0.2) >= df.label.nunique():
+        print("Original split, exact overlap and test size", original_overlap(df))
+    clean = prepare(df, raw=public or args.raw, static_only=public or args.static_only)
+    clean.to_csv(output / "cleaned.csv", index=False)
+    print(f"Prepared {len(clean)} samples")
+    out, folds, summary = evaluate(clean)
+    out.to_csv(output / "predictions.csv", index=False)
+    print(folds.to_string(index=False))
+    print(summary)
+    print(classification_report(out.label, out.grouped_prediction, zero_division=0))
+    if not args.evaluate_only:
+        model = forest().fit(clean[FEATURES].to_numpy(), clean.label)
+        args.model.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(model, args.model, compress=3)
+        print(f"Deployment model saved to {args.model}")
 
 
 if __name__ == "__main__":

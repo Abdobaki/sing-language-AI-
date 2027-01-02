@@ -1,10 +1,7 @@
 ﻿import os
 import joblib
 import numpy as np
-import warnings
 
-# Suppress the scikit-learn parallel warning that floods the terminal during real-time inference
-warnings.filterwarnings("ignore", category=UserWarning, module="sklearn.utils.parallel")
 
 class Predictor:
     """Loads a trained model and predicts sign letters from feature vectors."""
@@ -36,12 +33,7 @@ class Predictor:
             (letter, confidence) where confidence is a float [0, 1].
         """
         features_2d = features.reshape(1, -1)
-        
-        # Suppress warnings temporarily during prediction as well to be absolutely safe
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
-            letter = self.model.predict(features_2d)[0]
-            probabilities = self.model.predict_proba(features_2d)[0]
-            
-        confidence = float(np.max(probabilities))
-        return letter, confidence
+
+        probabilities = self.model.predict_proba(features_2d)[0]
+        best = int(np.argmax(probabilities))
+        return self.model.classes_[best], float(probabilities[best])

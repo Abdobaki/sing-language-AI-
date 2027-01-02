@@ -1,4 +1,4 @@
-﻿import math
+import math
 import numpy as np
 
 
@@ -18,6 +18,9 @@ def extract_features(landmarks):
         numpy array of shape (63,), or None if hand size is too small.
     """
     points = np.array(landmarks, dtype=np.float64)  # shape (21, 3)
+
+    if points.shape != (21, 3) or not np.isfinite(points).all():
+        return None
 
     # Step 1: Center on wrist
     wrist = points[0].copy()
